@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1226">
+<title>Тебе письмо</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Nunito:wght@700&display=swap&subset=cyrillic" rel="stylesheet">
+<style>
+:root{
+  --env-back:#8f1a2e; --env-front:#b3233b; --env-flap:#c42c45; --gold:#f2bd45;
+  --ink:#232a44; --paper:#f7f9ff;
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0b1226;font-family:'Nunito',system-ui,sans-serif;color:#eef4ff}
+
+/* ФОН */
+.bg{position:fixed;inset:0;overflow:hidden;
+  background:
+    radial-gradient(120% 70% at 50% 108%,#5b3d7a 0,transparent 60%),
+    radial-gradient(90% 60% at 80% 0,#27467f 0,transparent 65%),
+    linear-gradient(#0b1226,#1a2650 60%,#33305f)}
+.moon{position:absolute;top:7%;right:10%;width:70px;height:70px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#fffbe8,#f3e6b8 70%);box-shadow:0 0 50px 18px rgba(255,240,190,.22)}
+.bokeh{position:absolute;border-radius:50%;filter:blur(2px);animation:drift var(--d) ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(var(--x),var(--y))}}
+.hills{position:absolute;left:0;right:0;bottom:0;height:22%}
+canvas{position:fixed;inset:0;pointer-events:none;z-index:2}
+
+/* КОНВЕРТ */
+.stage{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;
+  transition:opacity .8s,transform .8s}
+body.read .stage{opacity:0;transform:translateY(40px);pointer-events:none}
+/* без filter: он вместе с clip-path даёт вспышку «красного квадрата» при анимации письма */
+.env-wrap{
+  position:relative;
+  width:min(86vw,360px);
+  animation:float 4s ease-in-out infinite;
+}
+.env-wrap.opened{animation:none;transform:none}
+@keyframes float{50%{transform:translateY(-8px) rotate(-.6deg)}}
+.envelope{position:relative;width:100%;aspect-ratio:3/2;perspective:900px;cursor:pointer}
+.envelope>*{position:absolute}
+.back{inset:0;background:var(--env-back);border-radius:6px;box-shadow:0 22px 28px rgba(0,0,0,.5)}
+.sheet{left:6%;right:6%;top:6%;bottom:4%;z-index:2;background:var(--paper);border-radius:3px;
+  background-image:repeating-linear-gradient(transparent 0 21px,rgba(80,110,170,.2) 21px 22px);
+  transform:translateY(0);
+  transition:transform .9s cubic-bezier(.3,1.1,.4,1)}
+/* открытие: письмо после клапана; закрытие: сразу вниз */
+.open .sheet{transform:translateY(-62%);transition-delay:.65s}
+.env-wrap:not(.opened) .sheet{transition-delay:0s;transition-duration:.7s}
+/* карман — SVG path, не CSS clip-path (clip-path мигает квадратом при transform соседей) */
+.front{inset:0;z-index:3;width:100%;height:100%;display:block;overflow:hidden;border-radius:6px;pointer-events:none}
+.to{left:0;right:0;bottom:12%;z-index:4;text-align:center;font-family:'Marck Script',cursive;font-size:1.7rem;color:var(--gold);
+  text-shadow:0 1px 2px rgba(0,0,0,.3);transition:opacity .4s}
+.open .to{opacity:0}
+.flap{left:0;right:0;top:0;height:54%;z-index:5;transform-origin:50% 0;
+  transform:rotateX(0deg);
+  transition:transform .85s cubic-bezier(.5,0,.3,1),z-index 0s .42s}
+.open .flap{transform:rotateX(165deg);z-index:1;
+  transition:transform .85s cubic-bezier(.5,0,.3,1),z-index 0s .42s}
+.flap-skin{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible;
+  transition:opacity .25s}
+.open .flap-skin .flap-open{opacity:1}
+.open .flap-skin .flap-closed{opacity:0}
+.flap-skin .flap-open{opacity:0;transition:opacity .25s}
+.flap-skin .flap-closed{transition:opacity .25s .3s}
+.seal{position:absolute;left:50%;top:100%;width:46px;height:46px;margin:-23px 0 0 -23px;
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ffe08a,var(--gold) 55%,#c48f1c);
+  display:grid;place-items:center;color:#8f1a2e;font-size:20px;box-shadow:0 3px 8px rgba(0,0,0,.4);
+  transition:opacity .25s,transform .35s}
+.open .seal{opacity:0;transform:scale(.4);transition-duration:.2s}
+.tap{font-family:'Marck Script',cursive;font-size:1.6rem;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.5);
+  transition:opacity .4s;animation:pulse 2s ease-in-out infinite}
+.open~.tap,.tap.gone{opacity:0;animation:none}
+@keyframes pulse{50%{transform:scale(1.06)}}
+
+/* ПИСЬМО */
+.reader{position:fixed;inset:0;z-index:4;display:flex;overflow-y:auto;padding:24px 16px max(28px,env(safe-area-inset-bottom));
+  opacity:0;pointer-events:none;transition:opacity .8s}
+body.read .reader{opacity:1;pointer-events:auto;transition-delay:.15s}
+.col{margin:auto;width:min(100%,380px);text-align:center}
+.paper{text-align:left;color:var(--ink);background-color:var(--paper);border-radius:5px;padding:2rem 1.5rem 1rem;
+  background-image:repeating-linear-gradient(transparent 0 calc(2rem - 1px),rgba(80,110,170,.2) calc(2rem - 1px) 2rem);
+  background-position:0 2rem;box-shadow:0 22px 50px rgba(0,0,0,.5);
+  transform:translateY(50px) scale(.94);transition:transform 1s cubic-bezier(.2,1.1,.4,1)}
+body.read .paper{transform:none;transition-delay:.2s}
+.paper,.paper *{font-family:'Marck Script',cursive;font-size:1.35rem;line-height:2rem}
+.paper h1{font-weight:400;font-size:1.9rem;color:#b3233b}
+.paper p{margin-bottom:2rem}
+.paper .sign{text-align:right;color:#b3233b}
+#again{margin-top:18px;background:none;border:1px solid rgba(238,244,255,.4);color:#eef4ff;font:700 .85rem 'Nunito',sans-serif;
+  padding:9px 18px;border-radius:99px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important;transition-delay:0s!important}}
+</style>
+</head>
+<body>
+<div class="bg" id="bg">
+  <div class="moon"></div>
+  <svg class="hills" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 55 Q90 20 190 50 T400 40 V100 H0Z" fill="#26305c"/>
+    <path d="M0 75 Q110 45 220 72 T400 62 V100 H0Z" fill="#e6eeff"/>
+  </svg>
+</div>
+<canvas id="snow"></canvas>
+
+<div class="stage">
+  <div class="env-wrap" id="envWrap">
+    <div class="envelope" id="env" role="button" tabindex="0" aria-label="Открыть конверт">
+      <div class="back"></div>
+      <div class="sheet"></div>
+      <svg class="front" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="frontGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#bf2a43"/>
+            <stop offset="55%" stop-color="#b3233b"/>
+            <stop offset="100%" stop-color="#9f1e35"/>
+          </linearGradient>
+        </defs>
+        <path d="M0 0 L50 54 L100 0 L100 100 L0 100 Z" fill="url(#frontGrad)"/>
+      </svg>
+      <div class="to"><!-- ИМЯ НА КОНВЕРТЕ -->Для [имя]</div>
+      <div class="flap">
+        <svg class="flap-skin" viewBox="0 0 100 54" preserveAspectRatio="none" aria-hidden="true">
+          <polygon class="flap-closed" points="0,0 100,0 50,54" fill="#c42c45"/>
+          <polygon class="flap-open" points="0,0 100,0 50,54" fill="#7a1528"/>
+        </svg>
+        <div class="seal">❤</div>
+      </div>
+    </div>
+  </div>
+  <div class="tap" id="tap">Нажми, чтобы открыть</div>
+</div>
+
+<div class="reader">
+  <div class="col">
+    <div class="paper">
+      <!-- ТВОЙ ТЕКСТ НАЧИНАЕТСЯ ЗДЕСЬ -->
+      <h1>С Новым годом, [имя]!</h1>
+      <p>Здесь будет твоё письмо. Напиши пару тёплых слов о прошедшем годе, о том, что в ней ценишь, и что желаешь на следующий.</p>
+      <p>Можно добавить ещё абзац или два, страница прокручивается.</p>
+      <p class="sign">Твой [имя] ❤</p>
+      <!-- ТВОЙ ТЕКСТ ЗАКАНЧИВАЕТСЯ ЗДЕСЬ -->
+    </div>
+    <button id="again" type="button">Закрыть конверт</button>
+  </div>
+</div>
+
+<script>
+const body = document.body;
+const env = document.getElementById('env');
+const envWrap = document.getElementById('envWrap');
+const tap = document.getElementById('tap');
+let opened = false;
+let busy = false;
+
+function openEnv(){
+  if (opened || busy) return;
+  opened = true;
+  busy = true;
+  envWrap.classList.add('opened');
+  env.classList.add('open');
+  tap.classList.add('gone');
+  // клапан ~0.8s + письмо ~0.9s с delay 0.65s ≈ 1.55s, запас до читалки
+  setTimeout(() => {
+    body.classList.add('read');
+    busy = false;
+  }, 2000);
+}
+
+function closeEnv(){
+  if (!opened || busy) return;
+  busy = true;
+  body.classList.remove('read');
+  // сначала уходит читалка, потом конверт закрывается по порядку: письмо → клапан
+  setTimeout(() => {
+    env.classList.remove('open');
+    envWrap.classList.remove('opened');
+    tap.classList.remove('gone');
+    setTimeout(() => {
+      opened = false;
+      busy = false;
+    }, 900);
+  }, 700);
+}
+
+env.addEventListener('click', openEnv);
+env.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    openEnv();
+  }
+});
+document.getElementById('again').addEventListener('click', closeEnv);
+
+/* боке на фоне */
+const bg = document.getElementById('bg'), cols = ['255,214,140','255,150,170','150,190,255'];
+for (let i = 0; i < 16; i++){
+  const b = document.createElement('div'), s = 30 + Math.random() * 110, c = cols[i % 3];
+  b.className = 'bokeh';
+  b.style.cssText = `width:${s}px;height:${s}px;left:${Math.random()*100}%;top:${Math.random()*85}%;
+    background:radial-gradient(circle,rgba(${c},.35),rgba(${c},.05) 70%,transparent);
+    --x:${(Math.random()-.5)*60}px;--y:${(Math.random()-.5)*60}px;--d:${9 + Math.random()*10}s`;
+  bg.appendChild(b);
+}
+
+/* снег */
+const cv = document.getElementById('snow'), ctx = cv.getContext('2d');
+let W, H; const flakes = [];
+function resize(){ W = cv.width = innerWidth; H = cv.height = innerHeight; }
+addEventListener('resize', resize); resize();
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  for (let i = 0; i < 70; i++) flakes.push({x:Math.random()*W, y:Math.random()*H, r:1+Math.random()*2.4, s:.4+Math.random()*1.1, p:Math.random()*6});
+  (function tick(){
+    ctx.clearRect(0,0,W,H); ctx.fillStyle = 'rgba(255,255,255,.85)';
+    for (const f of flakes){
+      f.y += f.s; f.p += .02; f.x += Math.sin(f.p) * .4;
+      if (f.y > H){ f.y = -5; f.x = Math.random() * W; }
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+    }
+    requestAnimationFrame(tick);
+  })();
+}
+</script>
+</body>
+</html>
